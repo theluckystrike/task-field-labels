@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from 'obsidian-test-mocks/obsidian';
 import TaskFieldLabelsPlugin from '../src/main';
 import { DEFAULT_SETTINGS, displayFor, normalizeSettings } from '../src/options';
-import { LABELS, cleanLabel } from '../src/fields';
+import { LABELS, cleanLabel, fieldLabel } from '../src/fields';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { bindPro, isPro, resetPro } from '../src/pro';
@@ -29,4 +29,47 @@ describe('review defects', () => {
 	it('rejects empty, reserved, and long label values', () => { expect(cleanLabel('',LABELS.due)).toBe('Due'); expect(cleanLabel('x'.repeat(41),LABELS.due)).toBe('Due'); expect(cleanLabel(' Dead   line ',LABELS.due)).toBe('Dead line'); const p=new TaskFieldLabelsPlugin(App.createConfigured__() as never,manifest as never); vi.spyOn(p,'saveData').mockResolvedValue(); bindPro({isPro:()=>true,onChange:()=>()=>{}} as never); p.settings.presetName='off'; p.savePreset(); p.settings.presetName=' '; p.savePreset(); expect(p.settings.presets).toEqual({}); });
 	it('uses the current display for an unknown preset rule', () => { const s=normalizeSettings({ labels:{ due:'Deadline' }, folderRules:'Work|Missing' }); expect(displayFor(s,true,'Work/a.md')?.labels.due).toBe('Deadline'); expect(displayFor(s,true,'Workshop/a.md')?.labels.due).toBe('Deadline'); });
 	it('selects a preset name that contains a bar', () => { const s=normalizeSettings({ folderRules:'Reports|Work|Home', presets:{ Work:{ labels:{ due:'Work due' } }, 'Work|Home':{ labels:{ due:'Home due' } } } }); expect(displayFor(s,true,'Reports/a.md')?.labels.due).toBe('Home due'); });
+});
+describe('edge-case hardening', () => {
+	it('handles Windows paths, repeated slashes, CRLF, and UTF-8 BOM in folder rules and paths', () => {
+		const s = normalizeSettings({
+			folderRules: '\uFEFFWork\\\\Reports|Team\r\n/Archive//Old/|off\r\n',
+			presets: { Team: { labels: { due: 'Deadline' }, compact: true } },
+		});
+		expect(displayFor(s, true, 'Work\\Reports\\Plan.md')).toEqual(s.presets.Team);
+		expect(displayFor(s, true, '/Work//Reports/Plan.md')).toEqual(s.presets.Team);
+		expect(displayFor(s, true, '\uFEFFArchive\\Old\\Note.md')).toBe(null);
+	});
+	it('guards fieldLabel and cleanLabel against null, non-string, and UTF-8 BOM inputs', () => {
+		expect(fieldLabel('due', null as never)).toBe(null);
+		expect(fieldLabel(null as never, '📅 2026-10-15')).toBe(null);
+		expect(fieldLabel('due', '\uFEFF📅 2026-10-15')).toBe('Due: 2026-10-15');
+		expect(fieldLabel('due', '📅 2026-10-15', undefined as never)).toBe('Due: 2026-10-15');
+		expect(cleanLabel('\uFEFF Deadline ', 'Due')).toBe('Deadline');
+		expect(cleanLabel(null, undefined as never)).toBe('');
+		expect(displayFor(null as never, true, 'Work/a.md')).toBe(null);
+		expect(displayFor(normalizeSettings({ folderRules: 'Work|off' }), true, null as never)).toEqual({ labels: LABELS, compact: false });
+	});
+	it('rejects reserved off preset name in normalizeSettings and counts MAX_PRESETS over valid entries', () => {
+		const rawPresets: Record<string, unknown> = { off: { labels: { due: 'Bad' }, compact: true }, '': { labels: { due: 'Bad' } } };
+		for (let i = 0; i < 30; i++) rawPresets['P' + i] = { labels: { due: 'D' + i }, compact: false };
+		const s = normalizeSettings({ presets: rawPresets });
+		expect(s.presets.off).toBeUndefined();
+		expect(Object.keys(s.presets)).toHaveLength(30);
+	});
+	it('keeps render child unload idempotent and clears plugin state on onunload', () => {
+		const root = document.createElement('div');
+		const done = vi.fn();
+		const child = new LabelsRenderChild(root, () => ({ labels: LABELS, compact: false }), done);
+		child.load();
+		child.unload();
+		child.unload();
+		expect(done).toHaveBeenCalledTimes(1);
+		const p = new TaskFieldLabelsPlugin(App.createConfigured__() as never, manifest as never);
+		const child2 = p.createChild(root, () => 'a.md');
+		p.onunload();
+		expect(p.renders.size).toBe(0);
+		expect(p.pro).toBe(null);
+		expect(child2.adapter.observing).toBe(false);
+	});
 });

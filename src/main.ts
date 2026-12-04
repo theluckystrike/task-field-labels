@@ -29,10 +29,10 @@ export default class TaskFieldLabelsPlugin extends Plugin {
 		this.app.workspace.onLayoutReady(() => void pro.refresh());
 	}
 	attach(el: HTMLElement, ctx: MarkdownPostProcessorContext): void {
-		if (this.roots.has(el)) return;
+		if (!el || !ctx || this.roots.has(el)) return;
 		// Tasks calls the Markdown renderer for descriptions. Those roots contain no fields.
 		if (!el.querySelector('li.task-list-item, pre code.language-tasks, .block-language-tasks')) return;
-		ctx.addChild(this.createChild(el, () => ctx.sourcePath));
+		ctx.addChild(this.createChild(el, () => ctx.sourcePath ?? ''));
 	}
 	createChild(el: HTMLElement, sourcePath: () => string): LabelsRenderChild {
 		this.roots.add(el);
@@ -44,7 +44,7 @@ export default class TaskFieldLabelsPlugin extends Plugin {
 		return child;
 	}
 	refresh(): void { for (const child of this.renders) child.adapter.refresh(); }
-	onunload(): void { for (const child of [...this.renders]) child.unload(); this.renders.clear(); resetPro(); }
+	onunload(): void { for (const child of [...this.renders]) { child.adapter.dispose(); child.unload(); } this.renders.clear(); this.pro = null; resetPro(); }
 	async loadSettings(): Promise<void> { this.settings = normalizeSettings(await this.loadData()); }
 	async saveSettings(): Promise<void> { this.settings = normalizeSettings(this.settings); await this.saveData(this.settings); this.refresh(); }
 	savePreset(): boolean {

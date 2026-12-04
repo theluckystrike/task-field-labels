@@ -9,14 +9,19 @@ const DATES: Record<string, string> = { due: '📅', start: '🛫', scheduled: '
 
 /** A label is plain text. Empty or long values use the fixed English label. */
 export function cleanLabel(value: unknown, fallback: string): string {
-	return typeof value === 'string' && value.trim().length > 0 && value.trim().length <= 40 ? value.trim().replace(/\s+/g, ' ') : fallback;
+	const safeFallback = typeof fallback === 'string' ? fallback : '';
+	if (typeof value !== 'string') return safeFallback;
+	const cleaned = value.replace(/\uFEFF/g, '').trim();
+	return cleaned.length > 0 && cleaned.length <= 40 ? cleaned.replace(/\s+/g, ' ') : safeFallback;
 }
 
 /** Only full fields from the tested Tasks emoji format are accepted. Short mode is left alone. */
-export function fieldLabel(field: string, text: string, labels: Labels = LABELS): string | null {
+export function fieldLabel(field: string, text: string, labels: Partial<Labels> = LABELS): string | null {
+	if (typeof field !== 'string' || typeof text !== 'string') return null;
 	if (!FIELDS.includes(field as Field)) return null;
 	const key = field as Field;
-	const trimmed = text.trim();
+	const normalized = text.replace(/\uFEFF/g, '');
+	const trimmed = normalized.trim();
 	let value: string;
 	if (key === 'priority') {
 		value = ICONS[trimmed] ?? '';
@@ -32,7 +37,7 @@ export function fieldLabel(field: string, text: string, labels: Labels = LABELS)
 		value = trimmed.slice(icon.length).trim();
 		if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
 	}
-	const lead = text.slice(0, text.length - text.trimStart().length);
-	const trail = text.slice(text.trimEnd().length);
-	return lead + cleanLabel(labels[key], LABELS[key]) + ': ' + value + trail;
+	const lead = normalized.slice(0, normalized.length - normalized.trimStart().length);
+	const trail = normalized.slice(normalized.trimEnd().length);
+	return lead + cleanLabel(labels?.[key], LABELS[key]) + ': ' + value + trail;
 }

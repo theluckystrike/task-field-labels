@@ -12,7 +12,7 @@ export class FieldAdapter {
 	private running = false;
 	private disposed = false;
 	constructor(readonly root: HTMLElement, private readonly options: () => Display | null) {
-		const Observer = root.ownerDocument.defaultView?.MutationObserver ?? MutationObserver;
+		const Observer = root.ownerDocument?.defaultView?.MutationObserver ?? MutationObserver;
 		this.observer = new Observer(() => this.scan());
 	}
 	get count(): number { return this.owned.size; }
@@ -67,9 +67,17 @@ export class FieldAdapter {
 
 export class LabelsRenderChild extends MarkdownRenderChild {
 	readonly adapter: FieldAdapter;
+	private cleaned = false;
 	constructor(root: HTMLElement, options: () => Display | null, private readonly done: () => void) {
 		super(root);
 		this.adapter = new FieldAdapter(root, options);
 	}
-	onload(): void { this.adapter.refresh(); this.register(() => { this.adapter.dispose(); this.done(); }); }
+	private cleanup(): void {
+		if (this.cleaned) return;
+		this.cleaned = true;
+		this.adapter.dispose();
+		this.done();
+	}
+	onload(): void { this.adapter.refresh(); this.register(() => this.cleanup()); }
+	onunload(): void { this.cleanup(); }
 }
