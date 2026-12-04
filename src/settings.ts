@@ -19,7 +19,23 @@ export class TaskFieldLabelsSettingTab extends PluginSettingTab {
 	productSettingDefinitions(): SettingDefinitionItem[] {
 		return [
 			{ name: 'Show field labels', desc: 'Use fixed English labels in supported Tasks fields. Turn off to restore icons.', control: { type: 'toggle', key: 'enabled', defaultValue: true } },
-			{ name: 'Pro catalog value', visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'task-field-labels', surface: 'settings', detail: PRO_UI.proSummary }); } }, ...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
+			{
+				name: 'Pro catalog value',
+				visible: () => !this.plugin.pro || proNoticeKind(this.plugin.pro) === 'pitch',
+				render: (setting: Setting) => {
+					setting.settingEl.empty();
+					renderProValueCard(setting.settingEl, {
+						pluginId: 'task-field-labels',
+						surface: 'settings',
+						detail: PRO_UI.proSummary,
+						proFeatures: [
+							'Replace fixed field text with custom plain-text labels up to 40 characters for dates, priority, and recurrence',
+							'Save up to 30 display presets and assign presets or turn labels off per folder path',
+							'Enable compact field spacing to fit long date and recurrence reports cleanly',
+						],
+					});
+				},
+			}, ...(this.plugin.pro ? sponsorsSettingItems(this.plugin.pro, PRO_UI) : []),
 			...FIELDS.map((f): SettingDefinitionItem => ({ name: LABELS[f] + ' label (Pro)', desc: 'Plain text, from 1 to 40 characters. Includes a colon when displayed.',
 				control: { type: 'text', key: 'label-' + f, defaultValue: LABELS[f] } })),
 			{ name: 'Compact field layout (Pro)', desc: 'Reduce the space between supported fields.',  control: { type: 'toggle', key: 'compact', defaultValue: false } },

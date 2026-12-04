@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { Setting } from 'obsidian';
 import { App } from 'obsidian-test-mocks/obsidian';
-import { PRO_VALUE_HEADLINE } from '../src/license/github-obsidian';
+import {
+	PRO_BRAT_CTA_TEXT,
+	PRO_SPONSOR_CHECKOUT_URL,
+	PRO_VALUE_ACTIVATION_NOTE,
+	PRO_VALUE_CTA_TEXT,
+	PRO_VALUE_HEADLINE,
+	PRO_VALUE_PRIMARY_CTA_TEXT,
+} from '../src/license/github-obsidian';
 import TaskFieldLabelsPlugin from '../src/main';
 import { TaskFieldLabelsSettingTab } from '../src/settings';
 import manifest from '../manifest.json';
@@ -30,8 +37,18 @@ describe('ProValueCard in settings', () => {
 		const setting = new Setting(document.createElement('div'));
 		row.render(setting, {} as never);
 		expect(setting.settingEl.textContent).toContain(PRO_VALUE_HEADLINE);
+		const primaryLink = setting.settingEl.querySelector<HTMLAnchorElement>('a.pf-pro-value-card-cta-primary');
+		expect(primaryLink?.getAttribute('href')).toBe(PRO_SPONSOR_CHECKOUT_URL);
+		expect(primaryLink?.textContent).toBe(PRO_VALUE_PRIMARY_CTA_TEXT);
+		const features = Array.from(setting.settingEl.querySelectorAll('ul.pf-pro-value-card-features li')).map((li) => li.textContent);
+		expect(features).toHaveLength(3);
 		const link = setting.settingEl.querySelector<HTMLAnchorElement>('a.pf-pro-value-card-cta');
 		expect(link?.getAttribute('href')).toBe('https://notemods.com/pro/go?p=task-field-labels&s=settings');
+		expect(link?.textContent).toBe(PRO_VALUE_CTA_TEXT);
+		const bratLink = setting.settingEl.querySelector<HTMLAnchorElement>('a.pf-pro-value-card-brat');
+		expect(bratLink?.textContent).toBe(PRO_BRAT_CTA_TEXT);
+		const note = setting.settingEl.querySelector('.pf-pro-value-card-note');
+		expect(note?.textContent).toBe(PRO_VALUE_ACTIVATION_NOTE);
 
 		plugin.pro = fakePro(true) as never;
 		expect(row.visible()).toBe(false);
